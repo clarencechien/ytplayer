@@ -6,14 +6,18 @@
   "observability": { "enabled": true },
   // ⚠ 模型選擇的單一事實來源在這裡：git 部署會用本檔的 vars 蓋掉 dashboard 的明文變數
   //（只有 Secret 倖存）— 在 dashboard 改模型會被下一次部署踩回來（2026-08-13 帳單事故成因之一）。
-  // gemini-3.5-flash + thinking 實質關閉 = 四組同片對決的贏家（docs/model-experiment.md）：
-  // 0 缺句、品質同思考版、tokens -31% 且輸出佔比從 3~4 倍降到 1/3。
-  // 3.6-flash 關思考後會「譯文對錯句」（禁用）；3.5-flash-lite 缺 27 句（只配重跑用 ?model= 指定）。
+  // text 路由：gemini-3.8-flash（2026-12-04 同片 3×3 A/B 勝出，docs/gemini-api-2026-12.md）：
+  //   對現行 tokens -39%、重試 8.7→2.7、回聲對位攔截 3.7→0，人工抽樣品質持平。
+  //   3.8 不支援 thinkingLevel minimal → llm.ts 自動爬到 low（實測 thoughts=0），**不會**退回預設思考。
+  //   背景：gemini-3.5-flash 已於 2026-10-08 被官方 deprecate，**靜默轉址到 3.6-flash**；
+  //   所以 10/08 之後線上實際一直是 3.6 在跑。/admin 的路由欄現在會顯示實際服務的 modelVersion。
+  // 看片路由（GEMINI_WATCH_MODEL）：維持 3.6-flash（= 換模型前實際在跑的），沒做過看片 A/B 前別跟著換。
+  // 3.5-flash-lite 只配重跑用 ?model= 指定（docs/model-experiment.md）。
   // Turnstile 的 site key 是**公開值**（本來就會出現在 HTML 裡），放這裡才不會被部署踩掉 ——
   // 2026-08-17 實測：加在 dashboard 的明文變數，下一次部署就被這個 vars 區塊蓋掉。
   // 要啟用 challenge：把 site key 填進來（取消註解），secret 另外存成 Secret 型態。
   // "TURNSTILE_SITE_KEY": "0x4AAAAAAA…",
-  "vars": { "GEMINI_MODEL": "gemini-3.5-flash" },
+  "vars": { "GEMINI_MODEL": "gemini-3.8-flash", "GEMINI_WATCH_MODEL": "gemini-3.6-flash" },
   // 關掉 *.workers.dev 與預覽網址：對外只留自訂網域 ytplayer.ai-apps.work。
   // 少一個公開入口 = 少一個被掃到的面（workers.dev 子網域是可枚舉的，
   // 而且不吃我們掛在自訂網域上的任何 Zone 層設定，例如 WAF/Access 規則）。

@@ -1,5 +1,8 @@
 # 模型對決：同片四組實測（2026-08-13）
 
+> **已被取代（2026-12-04）**：3.5-flash 已 deprecated 並轉址到 3.6-flash；text 路由改用 3.8-flash。
+> 最新結論見 [gemini-api-2026-12.md](gemini-api-2026-12.md)。本文保留作歷史依據。
+
 > 起因：帳單事故追查（見 [asr-language-experiment.md](asr-language-experiment.md) §4.2 與 README 保險絲）。
 > AI Studio 用量圖顯示 Output tokens 是 Input 的 3–4 倍 — 全是 thinking（以輸出價計費）。
 > 樣本：`9gHJwbSHPus`（日文 ASR 686 cues，有創作者人工中文軌當標準答案）。

@@ -169,6 +169,7 @@ video 路由的影片另有**字卡層**（🃏 疊畫面上緣、逐句稿有�
 - ~~Firefox Android ext 移植~~：手機路線已由 PWA + 桌機補收覆蓋
 - ~~伺服器端抓字幕~~：POT + datacenter IP 封鎖（這次補測又撞到一次：HTTP 429）
 - ~~3.6-flash~~：2026-08-16 重評，維持禁用（慢 4.5 倍、tokens +34%、未譯更多）
+- ~~換掉 3.5-flash~~：2026-12-04 改用 3.8-flash（3.5 已被官方轉址到 3.6），[docs/gemini-api-2026-12.md](docs/gemini-api-2026-12.md)
 - ~~lite 縮 chunk~~：否決；換協定才有救（已驗證，見 C）
 - **日文 F1 攔截率**是常態還是雜訊：不另外花錢測（要 NT$140），
   production 每支片的 hints 都會記 `echoRejects` 與未譯數，下幾支日文片自己會回答
@@ -207,7 +208,8 @@ video 路由的影片另有**字卡層**（🃏 疊畫面上緣、逐句稿有�
 | [docs/cost-optimization.md](docs/cost-optimization.md) | 成本優化 L1+L2（已實作，單片 -51%）+ 單片費用解剖 + 漂移發現 |
 | [docs/video-quality.md](docs/video-quality.md) | 播放畫質：iframe 720p 成因；A 案劇場模式已實作、B 案 ext 原生疊層未實作 |
 | [docs/subtitle-timing.md](docs/subtitle-timing.md) | 字幕時間軸：病因與修法（A 詞級斷句 + B 顯示鏈接，已實作） |
-| [docs/model-experiment.md](docs/model-experiment.md) | 模型對決四組實測（3.5-flash+關思考勝出）+ 官方牌價外部驗證 |
+| [docs/gemini-api-2026-12.md](docs/gemini-api-2026-12.md) | **現行模型依據**：API 盤點、3.5→3.6 靜默轉址、3.8-flash／4-hydrogen 同片 A/B |
+| [docs/model-experiment.md](docs/model-experiment.md) | 模型對決四組實測（3.5-flash+關思考勝出，已被取代）+ 官方牌價外部驗證 |
 | [docs/gemini-api-lessons.md](docs/gemini-api-lessons.md) | **Gemini API 跨專案教訓 v2.4（canonical）**：thinking 稅／模型 A-B 方法論／官方牌價／保險絲四層；kikemu・sukemu・manemu 實測數據已回填 |
 | [docs/phase0-findings.md](docs/phase0-findings.md) | Phase 0 實測結論（POT、CORS、SPA stale…） |
 | [docs/phase1-plan.md](docs/phase1-plan.md) / [docs/phase2-plan.md](docs/phase2-plan.md) | 各階段實作計畫 |

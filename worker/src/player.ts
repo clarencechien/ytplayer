@@ -951,7 +951,8 @@ function refresh() {
           (j.stage === "done" && j.route !== "video" && j.cpsOver > 0
             ? "・<a href='#' onclick='return patch(\\"" + j.videoId + "\\",\\"cps\\")' title='把顯示時間讀不完的句子重譯成更短的說法（以句計價；壓不下去就保留原譯）'>📏壓縮 " + j.cpsOver + "</a>" : "") +
           "</span></td>" +
-          "<td>" + esc(j.route || "") + "</td>" +
+          // 實際服務的模型（回應的 modelVersion）—— 官方靜默轉址時，這裡會跟設定的模型不一樣
+          "<td>" + esc(j.route || "") + (j.servedModel ? "<br><span class='hint'>" + esc(j.servedModel) + "</span>" : "") + "</td>" +
           "<td class='" + stCls(j) + "'>" + esc(stTxt(j)) + "</td>" +
           "<td class='num'>" + (j.tokensUsed || 0).toLocaleString() +
           (j.thoughtTokens > 0 ? "<br><span class='hint'>思考 " + j.thoughtTokens.toLocaleString() + "</span>" : "") + "</td>" +

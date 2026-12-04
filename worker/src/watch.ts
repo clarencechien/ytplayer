@@ -86,7 +86,7 @@ export function makeGeminiWatch(
   apiKey: string,
   model: string,
   mediaResolution: string,
-  onTokens?: (n: number) => void
+  onTokens?: (n: number, modelVersion?: string) => void
 ): WatchLlmFn {
   return async (a) => {
     for (let attempt = 0; ; attempt++) {
@@ -131,8 +131,9 @@ export function makeGeminiWatch(
         const resp = (await r.json()) as {
           usageMetadata?: { totalTokenCount?: number };
           candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+          modelVersion?: string;
         };
-        if (onTokens && resp.usageMetadata?.totalTokenCount) onTokens(resp.usageMetadata.totalTokenCount);
+        if (onTokens && resp.usageMetadata?.totalTokenCount) onTokens(resp.usageMetadata.totalTokenCount, resp.modelVersion);
         return (resp.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? '').join('');
       }
       const body = (await r.text()).slice(0, 400);

@@ -39,13 +39,14 @@ export interface Env {
   INGEST_KEY?: string;
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
+  GEMINI_WATCH_MODEL?: string;
   GEMINI_MEDIA_RES?: string;
   GEMINI_THINKING_BUDGET?: string;
   VIDEO_TOKEN_CAP?: string;
   WATCH_TOKEN_CAP?: string;
   DAILY_TOKEN_CAP?: string;
-  COST_IN_NTD_PER_M?: string; // 輸入費率 NT$/M tokens（預設 47 ≈ $1.50×31）
-  COST_OUT_NTD_PER_M?: string; // 輸出費率 NT$/M tokens（預設 280 ≈ $9.00×31；thinking 計此價）
+  COST_IN_NTD_PER_M?: string; // 輸入費率 NT$/M tokens（預設 46.5 ≈ $1.50×31）
+  COST_OUT_NTD_PER_M?: string; // 輸出費率 NT$/M tokens（預設 232.5 ≈ $7.50×31；thinking 計此價）
   COST_NTD_PER_M?: string; // 舊：單一混合費率，設了就蓋過雙費率
   ALLOWED_EMAIL?: string; // Cloudflare Access 使用者白名單（/admin 的人用認證；程式仍用 key）
   // Access 的 JWT 驗簽材料。兩個都設齊才會採信 Access；缺任一個 = 只認 key。
@@ -287,10 +288,11 @@ export default {
     // 營運儀表板資料（admin 頁用）：所有 job 狀態 + 今日花費 + 費用估算。一頁看完，不通靈。
     if (req.method === 'GET' && path === '/jobs.json') {
       if (!authorized) return json({ ok: false, error: 'unauthorized' }, 403);
-      // 雙費率估算（NT$/百萬 tokens）：預設對應 gemini-3.5-flash 官方牌價 $1.50/$9.00 × 31 匯率
+      // 雙費率估算（NT$/百萬 tokens）：預設對應 gemini-3.8-flash／3.6-flash 2027-01-01 起的牌價
+      // $1.50/$7.50 × 31 匯率（2026-12 促銷期實付為一半 —— 取正價，寧可高估不要低估）
       //（thinking 計輸出價 — 所以關思考省的都是貴的那種）。對照帳單後可用 vars 調準。
-      const inRate = Number(env.COST_IN_NTD_PER_M) > 0 ? Number(env.COST_IN_NTD_PER_M) : 47;
-      const outRate = Number(env.COST_OUT_NTD_PER_M) > 0 ? Number(env.COST_OUT_NTD_PER_M) : 280;
+      const inRate = Number(env.COST_IN_NTD_PER_M) > 0 ? Number(env.COST_IN_NTD_PER_M) : 46.5;
+      const outRate = Number(env.COST_OUT_NTD_PER_M) > 0 ? Number(env.COST_OUT_NTD_PER_M) : 232.5;
       const rate = Number(env.COST_NTD_PER_M) > 0 ? Number(env.COST_NTD_PER_M) : 0; // 舊單費率：設了就蓋過雙費率
       const est = (total: number, prompt?: number): number => {
         const cost =
@@ -354,6 +356,7 @@ export default {
           tokensUsed: st.tokensUsed ?? 0,
           llmCalls: st.llmCalls ?? 0,
           thoughtTokens: st.thoughtTokens ?? 0,
+          servedModel: st.servedModel,
           estNTD: est((st.tokensUsed as number) ?? 0, st.promptTokens as number | undefined),
           startedAt: st.startedAt,
           updatedAt: st.updatedAt,
