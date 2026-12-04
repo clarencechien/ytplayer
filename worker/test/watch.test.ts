@@ -1,5 +1,5 @@
 // video 路由（Gemini 看片，自 kvsplayer 移植）：解析/清洗/失敗階梯/掃描推進 + queue 端到端。
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   parseWatchOutput,
   sanitizeWatchCues,
@@ -246,5 +246,27 @@ describe('video 路由端到端（queue）', () => {
     expect(st.stage).toBe('done');
     expect(st.watch!.try_len).toBeUndefined(); // 成功後恢復
     expect(readJson(SUBS, 'subs/CCCCCCCCCCC/bilingual.json').cues.length).toBeGreaterThan(0);
+  });
+});
+
+describe('makeGeminiWatch thinking 檔位（GEMINI_WATCH_THINKING_LEVEL）', () => {
+  const ok = () =>
+    new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '[]' }] } }], modelVersion: 'gemini-3.8-flash' }), {
+      status: 200,
+    });
+  it('有給檔位就帶 thinkingConfig；沒給就不帶（= 模型預設，保留回退路徑）', async () => {
+    const { makeGeminiWatch } = await import('../src/watch');
+    const bodies: string[] = [];
+    vi.stubGlobal('fetch', async (_u: string, init: { body: string }) => {
+      bodies.push(init.body);
+      return ok();
+    });
+    const a = { videoId: 'abcdefghijk', startS: 0, endS: 60, glossary: '[]' } as never;
+    let served: string | undefined;
+    await makeGeminiWatch('k', 'gemini-3.8-flash', 'MEDIA_RESOLUTION_MEDIUM', (_n, v) => (served = v), 'low')(a);
+    await makeGeminiWatch('k', 'gemini-3.8-flash', 'MEDIA_RESOLUTION_MEDIUM')(a);
+    expect(JSON.parse(bodies[0]).generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' });
+    expect(JSON.parse(bodies[1]).generationConfig.thinkingConfig).toBeUndefined();
+    vi.unstubAllGlobals();
   });
 });

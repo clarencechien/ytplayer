@@ -29,7 +29,7 @@
 | 紅線 | `tlang` 自動翻譯軌 | 永不輸入 | 不變 |
 
 - `canTranslate` 重構為 `route(source, opts): 'text' | 'video' | 'native' | 'reject'`
-- `video` 路由**永遠是明示選擇**（成本差 ~30 倍：MEDIUM 300 tok/秒，30 分鐘 ≈ 54 萬 token），
+- `video` 路由**永遠是明示選擇**（成本差 ~30 倍：MEDIUM 300 tok/秒，30 分鐘 ≈ 54 萬 token —— **2026-12-04 實測更正**：約 100 tok/秒，30 分鐘約 NT$20–25，見 gemini-api-2026-12.md §7），
   唯 Tier 4 在 UI 上主動建議它
 - `.allow-any-asr` 標記制**廢除**（它是事故共犯）：路由是確定性規則，不再有旁路豁免檔
 

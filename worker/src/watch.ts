@@ -76,9 +76,12 @@ const buildWatchPrompt = (a: WatchLlmArgs): string => `你是韓國綜藝字幕�
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-// thinking 刻意不設（＝維持模型預設）：看片是 reasoning-shaped（聽寫 + 讀字卡 + 估時間軸），
-// 與 text 路由的機械性 JSON 轉換不同 — 對照 gemini-api-lessons §1 sukemu 的成對反例
-//（P1 視覺降 minimal 會「穩定地歪」）。要改先做同片 A/B，別跟著 text 路由一起關。
+// thinking 檔位（GEMINI_WATCH_THINKING_LEVEL，2026-12-04 起 wrangler 設 low）：
+// 原本刻意不設（看片是 reasoning-shaped，sukemu 曾因視覺降 minimal 而「穩定地歪」）。
+// 兩支韓綜同片 A/B（docs/gemini-api-2026-12.md §7）推翻了這裡的擔心：預設思考反而把 3～4 句
+// 併成一條長字幕、漏字卡，還多付 4 成的思考費；3.8-flash + low 更便宜，斷句與字卡跟 kvsplayer 舊成品相當。
+// thinkingLevel 為 undefined 時不帶 thinkingConfig（= 模型預設），保留回退路徑。
+// 被拒（400）不自動退回預設思考 —— 照常丟給失敗階梯，看得見地失敗。
 //
 // 真實呼叫：fileData(YouTube URL) + videoMetadata 時間窗。429/5xx/colo-400 小退避重試兩次，
 // 其餘錯誤丟給失敗階梯處理（階梯才懂「這段是毒段還是片尾」）。
@@ -86,7 +89,8 @@ export function makeGeminiWatch(
   apiKey: string,
   model: string,
   mediaResolution: string,
-  onTokens?: (n: number, modelVersion?: string) => void
+  onTokens?: (n: number, modelVersion?: string) => void,
+  thinkingLevel?: string
 ): WatchLlmFn {
   return async (a) => {
     for (let attempt = 0; ; attempt++) {
@@ -110,6 +114,7 @@ export function makeGeminiWatch(
             temperature: 0.3,
             maxOutputTokens: 32768,
             mediaResolution,
+            ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
             responseSchema: {
               type: 'ARRAY',
               items: {

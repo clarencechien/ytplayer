@@ -135,13 +135,15 @@ export interface JobEnv {
   // 看片路由（video）的模型，未設則跟 GEMINI_MODEL。看片是 reasoning-shaped、刻意不設 thinking，
   // 換 text 路由的模型時**不該連帶換掉它** —— 沒做過同片 A/B（docs/gemini-api-2026-12.md §4）
   GEMINI_WATCH_MODEL?: string;
+  // 看片的 thinking 檔位（未設 = 模型預設思考）。wrangler 設 low —— 同片 A/B 見 docs/gemini-api-2026-12.md §7
+  GEMINI_WATCH_THINKING_LEVEL?: string;
   GEMINI_MEDIA_RES?: string; // 看片解析度，預設 MEDIA_RESOLUTION_MEDIUM（LOW 省 4 倍但字卡辨識差）
   // thinking 旋鈕（gemini-api-lessons §1）：預設 minimal（唯一實測歸零的檔位）。
   // GEMINI_THINKING_BUDGET 是 legacy 逃生口；兩者都設時以 level 為準（永不同時送出）
   GEMINI_THINKING_LEVEL?: string;
   GEMINI_THINKING_BUDGET?: string;
   VIDEO_TOKEN_CAP?: string; // text 路由每片 token 上限（保險絲第 3 層），預設 500k
-  WATCH_TOKEN_CAP?: string; // video 路由每片上限，預設 3M（看片 ≈ 300 tok/秒，30 分鐘 ≈ 54 萬 + 重試餘裕）
+  WATCH_TOKEN_CAP?: string; // video 路由每片上限，預設 3M（文件舊值「看片 ≈ 300 tok/秒」；2026-12-04 實測 MEDIUM ≈ 100 tok/秒，30 分鐘 ≈ 18 萬，上限留很寬）
   DAILY_TOKEN_CAP?: string; // 每日全域 token 上限（第 4 層），預設 2M
   CHUNK_SIZE?: string; // 每 chunk 句數，預設 40（lite 級模型建議 20 — gemini-api-lessons §2）
   // 翻譯輸出協定（docs/future-ideas.md F2）：預設 id（含回聲對位 t）。
@@ -169,8 +171,8 @@ const chunkSize = (env: JobEnv): number => {
 
 // 程式內 fallback：與 wrangler.jsonc 一致（單一事實來源仍是 wrangler.jsonc）
 export const DEFAULT_MODEL = 'gemini-3.8-flash';
-// 看片路由 fallback：維持換模型前的實際服務模型（3.5-flash 已被官方轉址到 3.6-flash）
-export const DEFAULT_WATCH_MODEL = 'gemini-3.6-flash';
+// 看片路由 fallback（與 wrangler.jsonc 一致；2026-12-04 兩支韓綜同片 A/B 後改 3.8 + low）
+export const DEFAULT_WATCH_MODEL = 'gemini-3.8-flash';
 
 // 本輪模型解析：status 覆寫 > env 預設
 export const modelOf = (env: JobEnv, st?: JobStatus | null): string =>
@@ -481,7 +483,8 @@ async function watchStep(env: JobEnv, videoId: string, watchOverride?: WatchLlmF
       (n, served) => {
         meter.tokens += n;
         if (served) meter.served = served;
-      }
+      },
+      env.GEMINI_WATCH_THINKING_LEVEL || undefined
     );
   // 譯名表 = merge(① channel, ② genre)（G1）。看片路線沒有 channel meta，鎖定表由
   // watch.json 的 channel 欄位人工指定（/admin 表單）；沒指定就只吃 genre —— 這正是
