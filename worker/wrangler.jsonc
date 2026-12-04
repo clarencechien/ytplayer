@@ -11,13 +11,19 @@
   //   3.8 不支援 thinkingLevel minimal → llm.ts 自動爬到 low（實測 thoughts=0），**不會**退回預設思考。
   //   背景：gemini-3.5-flash 已於 2026-10-08 被官方 deprecate，**靜默轉址到 3.6-flash**；
   //   所以 10/08 之後線上實際一直是 3.6 在跑。/admin 的路由欄現在會顯示實際服務的 modelVersion。
-  // 看片路由（GEMINI_WATCH_MODEL）：維持 3.6-flash（= 換模型前實際在跑的），沒做過看片 A/B 前別跟著換。
+  // 看片路由：gemini-3.8-flash + thinking low（2026-12-04 兩支韓綜同片 A/B，docs/gemini-api-2026-12.md §7）：
+  //   比原本的 3.6 預設思考便宜 ~35%，而且不再把 3～4 句併成一條長字幕；斷句與字卡跟 kvsplayer 舊成品相當。
+  //   4-hydrogen 最細（字卡最多）但貴 1.9 倍，多抓的多是極短回話與「?」符號字卡，未採用。
   // 3.5-flash-lite 只配重跑用 ?model= 指定（docs/model-experiment.md）。
   // Turnstile 的 site key 是**公開值**（本來就會出現在 HTML 裡），放這裡才不會被部署踩掉 ——
   // 2026-08-17 實測：加在 dashboard 的明文變數，下一次部署就被這個 vars 區塊蓋掉。
   // 要啟用 challenge：把 site key 填進來（取消註解），secret 另外存成 Secret 型態。
   // "TURNSTILE_SITE_KEY": "0x4AAAAAAA…",
-  "vars": { "GEMINI_MODEL": "gemini-3.8-flash", "GEMINI_WATCH_MODEL": "gemini-3.6-flash" },
+  "vars": {
+    "GEMINI_MODEL": "gemini-3.8-flash",
+    "GEMINI_WATCH_MODEL": "gemini-3.8-flash",
+    "GEMINI_WATCH_THINKING_LEVEL": "low"
+  },
   // 關掉 *.workers.dev 與預覽網址：對外只留自訂網域 ytplayer.ai-apps.work。
   // 少一個公開入口 = 少一個被掃到的面（workers.dev 子網域是可枚舉的，
   // 而且不吃我們掛在自訂網域上的任何 Zone 層設定，例如 WAF/Access 規則）。

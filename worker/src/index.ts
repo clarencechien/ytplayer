@@ -40,6 +40,7 @@ export interface Env {
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
   GEMINI_WATCH_MODEL?: string;
+  GEMINI_WATCH_THINKING_LEVEL?: string;
   GEMINI_MEDIA_RES?: string;
   GEMINI_THINKING_BUDGET?: string;
   VIDEO_TOKEN_CAP?: string;

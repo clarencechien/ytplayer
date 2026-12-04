@@ -70,3 +70,4 @@ runner 不碰 production R2（source 從公開端點抓、輸出寫本機），�
 | 2026-08-16 | F1 上線 → 前提備妥 | 3.6-flash | **維持禁用**（慢 4.5 倍、更貴、未譯更多）| [exp-2026-08-16.md](exp-2026-08-16.md) E3 |
 | 2026-08-16 | F2 協定改動 | lite × id vs 位置對齊 | 假說成立（-85% 成本），但預設仍用 flash | 同上 E4 |
 | 2026-12-04 | 3.5-flash deprecated（靜默轉址 3.6）| 3.8-flash(low) / 4-hydrogen(low) vs 現行 | **改用 3.8-flash**（tokens -39%、重試 8.7→2.7、回聲攔截 3.7→0）；4-hydrogen 否決（思考稅 1.7 倍）。樣本改用 fixture `-a0ecQMq-rM`（無 INGEST_KEY）| [gemini-api-2026-12.md](gemini-api-2026-12.md) |
+| 2026-12-04 | 看片路由首次實測 | 3.6／3.8 × 預設／low、4-hydrogen，兩支韓綜 | **看片改 3.8 + low**（-35%，斷句更好）；預設思考在看片上是負作用；影片實際約 100 tok/s | 同上 §7 |
