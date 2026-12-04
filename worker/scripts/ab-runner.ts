@@ -5,9 +5,9 @@
 //   --repeat N  同設定重複 N 次，輸出 run-1..N 與 summary.json
 //               —— 這是「量自然變異」用的（docs/model-reeval-sop.md 第 2 步）：
 //               沒有這把尺，就無法宣稱候選模型／新協定「比較好」
-// 變因用環境變數：CHUNK_SIZE、TRANSLATE_PROTOCOL、
+// 變因用環境變數：CHUNK_SIZE、TRANSLATE_PROTOCOL、GEMINI_THINKING_LEVEL、
 //   SEED_GLOSSARY=<dir>（把本機 glossary 檔載進 MemR2，測 channel/genre 疊層用）
-// 需求：環境變數 gemini_key、INGEST_KEY（抓 production 語料用）、
+// 需求：環境變數 gemini_key、INGEST_KEY（抓 production 語料用；或 SOURCE_FILE=<本機 source.json>）、
 //       HTTPS_PROXY（node fetch 需手動接 proxy）
 
 import { setGlobalDispatcher, ProxyAgent } from 'undici';
@@ -57,8 +57,10 @@ class MemR2 {
 //（2026-08-16 差點就這樣誤判 F2 的 gate）。thinking 一律計輸出價。
 const RATES: Array<[RegExp, { in: number; out: number }]> = [
   [/lite/i, { in: 9.3, out: 77.5 }], // $0.30 / $2.50
-  [/3\.6-flash/i, { in: 47, out: 232.5 }], // $1.50 / $7.50
-  [/./, { in: 47, out: 280 }], // 3.5-flash 及未知模型：$1.50 / $9.00（保守取高）
+  // 3.5/3.7 已轉址到 3.6/3.8；四者 2027-01-01 起 $1.50 / $7.50（2026-12 促銷價減半 —— 以正價估，不被促銷騙）
+  [/3\.[5-8]-flash/i, { in: 46.5, out: 232.5 }],
+  [/4-hydrogen/i, { in: 46.5, out: 232.5 }], // $1.50 / $7.50
+  [/./, { in: 124, out: 620 }], // 未知模型：以 4-carbon 的 $4 / $20 保守取高 —— 加新模型先補這張表
 ];
 const estNTD = (total: number, prompt: number, model: string): number => {
   const r = RATES.find(([re]) => re.test(model))![1];
@@ -84,6 +86,7 @@ interface RunMetrics {
   llmCalls: number;
   retries: number;
   estNTD: number;
+  servedModel: string; // 回應的 modelVersion —— 要求的模型可能已被官方靜默轉址
 }
 
 const countIn = (arr: string[] | undefined, re: RegExp): number => {
@@ -107,6 +110,7 @@ async function runOnce(videoId: string, model: string, source: string, outDir: s
     ...(process.env.CHUNK_SIZE ? { CHUNK_SIZE: process.env.CHUNK_SIZE } : {}),
     ...(process.env.TRANSLATE_PROTOCOL ? { TRANSLATE_PROTOCOL: process.env.TRANSLATE_PROTOCOL } : {}),
     ...(process.env.CPS_BUDGET ? { CPS_BUDGET: process.env.CPS_BUDGET } : {}),
+    ...(process.env.GEMINI_THINKING_LEVEL ? { GEMINI_THINKING_LEVEL: process.env.GEMINI_THINKING_LEVEL } : {}),
   } as JobEnv;
 
   const t0 = Date.now();
@@ -150,6 +154,7 @@ async function runOnce(videoId: string, model: string, source: string, outDir: s
     llmCalls: st.llmCalls ?? 0,
     retries: st.retries ?? 0,
     estNTD: estNTD(st.tokensUsed ?? 0, st.promptTokens ?? 0, model),
+    servedModel: st.servedModel ?? '?',
   };
 }
 
@@ -158,6 +163,18 @@ const stats = (xs: number[]) => ({
   max: Math.max(...xs),
   mean: Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 100) / 100,
 });
+
+async function fetchSource(videoId: string): Promise<string> {
+  const ingestKey = process.env.INGEST_KEY;
+  const srcRes = await fetch(`https://ytplayer.ai-apps.work/subs/${videoId}/source.json`, {
+    headers: ingestKey ? { 'x-ingest-key': ingestKey } : {},
+  });
+  if (srcRes.status === 404 && !ingestKey) {
+    throw new Error('source.json 需要金鑰：設環境變數 INGEST_KEY（或 SOURCE_FILE）再跑一次');
+  }
+  if (!srcRes.ok) throw new Error(`source.json 抓不到（${srcRes.status}）`);
+  return srcRes.text();
+}
 
 async function main() {
   const argv = process.argv.slice(2);
@@ -177,15 +194,7 @@ async function main() {
 
   // source.json 不在公開白名單裡（它是資料量最大的一份，player 也用不到）——
   // 抓真實語料要帶 key，見 docs/privacy-hardening.md §5.5
-  const ingestKey = process.env.INGEST_KEY;
-  const srcRes = await fetch(`https://ytplayer.ai-apps.work/subs/${videoId}/source.json`, {
-    headers: ingestKey ? { 'x-ingest-key': ingestKey } : {},
-  });
-  if (srcRes.status === 404 && !ingestKey) {
-    throw new Error('source.json 需要金鑰：設環境變數 INGEST_KEY 再跑一次');
-  }
-  if (!srcRes.ok) throw new Error(`source.json 抓不到（${srcRes.status}）`);
-  const source = await srcRes.text();
+  const source = process.env.SOURCE_FILE ? readFileSync(process.env.SOURCE_FILE, 'utf8') : await fetchSource(videoId);
 
   const runs: RunMetrics[] = [];
   for (let i = 1; i <= repeat; i++) {
@@ -195,7 +204,7 @@ async function main() {
     runs.push(m);
     console.log(
       `[${model}] #${i} status=${m.status} ${m.elapsed}s cues=${m.cues} 未譯=${m.untranslated} ` +
-        `漂移=${m.drift} CPS超標=${m.cpsOver} 標了預算=${m.budgeted} 中位字數=${m.zhMedian} warn=${m.warnings} tokens=${m.tokens}（prompt ${m.promptTokens}／思考 ${m.thoughtTokens}）NT$${m.estNTD}`
+        `漂移=${m.drift} CPS超標=${m.cpsOver} 標了預算=${m.budgeted} 中位字數=${m.zhMedian} warn=${m.warnings} tokens=${m.tokens}（prompt ${m.promptTokens}／思考 ${m.thoughtTokens}）NT$${m.estNTD} 實際模型=${m.servedModel}`
     );
   }
 

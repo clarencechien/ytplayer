@@ -2,6 +2,7 @@
 
 > 2026-08-13 初版整理自 ytplayer + kvsplayer 的帳單事故與四組模型實驗。
 > **v2（同日）：經官方文件與社群查證，並回填 kikemu / sukemu / manemu 三個姊妹專案的實測數據。**
+> **v2.2（2026-12-04）：deprecated 模型會「靜默轉址」（3.5→3.6、3.7→3.8，回應 `modelVersion` 才看得到）；3.8/Gemini 4 無 minimal，`low` 在 3.8 實測 thoughts=0、在 4-hydrogen 仍 ~35k／片。thinking 被拒時往上爬檔位，永不拿掉 thinkingConfig。詳見 ytplayer docs/gemini-api-2026-12.md。**
 > **v2.1（2026-08-14）：加入 gemini-3.7-flash（8/13 發布）查證結論 — 促銷半價、無 minimal 檔、翻譯行為零數據。**
 > **v2.2（2026-08-14）：ytplayer 稽核回填 — id 連號檢查已實作；「lite 縮 chunk 再戰」實測否決（E 組）。**
 > **v2.3（2026-08-14）：與早期 ytplayer 版合併為單一檔案。本檔是 canonical（姊妹 repo 的摘要版都連到這個路徑）。**

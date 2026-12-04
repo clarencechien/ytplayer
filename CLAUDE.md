@@ -6,9 +6,12 @@
 ## 硬規則（實際踩過的雷）
 
 1. **模型/設定的單一事實來源是 `worker/wrangler.jsonc`** — git 部署會蓋掉 dashboard 明文變數。
-   目前定案：`gemini-3.5-flash` + `thinkingLevel:"minimal"`（**別用 thinkingBudget** — 它是預算不是
-   硬上限，實測 budget 128 仍漏 507 thoughts），依據四組同片實驗
-   [docs/model-experiment.md](docs/model-experiment.md)，改動前先看它
+   目前定案（2026-12-04）：text 路由 `gemini-3.8-flash`、看片路由 `GEMINI_WATCH_MODEL=gemini-3.6-flash`；
+   thinking 送 `minimal`，模型不支援就由 `llm.ts` 爬到 `low`（**別用 thinkingBudget** — 它是預算不是
+   硬上限，實測 budget 128 仍漏 507 thoughts；**也永遠別退回「不帶 thinkingConfig」** — 那是預設 high 思考）。
+   依據 [docs/gemini-api-2026-12.md](docs/gemini-api-2026-12.md)（及更早的 docs/model-experiment.md），改動前先看。
+   ⚠ **Google 會靜默轉址 deprecated 模型**：`gemini-3.5-flash` 自 2026-10-08 起實際由 3.6-flash 服務，
+   兩個月沒人發現。看 `/admin` 路由欄的實際模型（`servedModel`），不要只看設定
 2. **thinking 以輸出價計費**，翻譯是機械任務不需要它 — 曾造成單日 NT$ 數百的帳單事故，
    完整教訓在 [docs/gemini-api-lessons.md](docs/gemini-api-lessons.md)（跨專案通用，別重學）
 3. **紅線**：YouTube 自動翻譯軌（`tlang`）永不作為輸入；中文軌拒收（路由表 `routeSource`）；
@@ -51,7 +54,7 @@
 
 ## 常用操作
 
-- 測試：`cd worker && npx vitest run`（214 個，push 前必綠）
+- 測試：`cd worker && npx vitest run`（252 個，push 前必綠）
 - 手動翻譯：`POST /translate/{id}?force=1`（key：`x-ingest-key`）；A/B 擂台：`&model=…`
 - 補譯：`POST /patch/{id}?mode=untranslated|cps|all`（只重譯有問題的句子，不重跑整片）
   —— `untranslated`＝未譯／原文照抄（預設，assemble 自動接的那條）；`cps`＝顯示時間讀不完的句子壓短
@@ -65,7 +68,6 @@
 
 **完整 backlog 看 [README.md](README.md) 的「還剩什麼沒做」段**：目前只剩 **畫質 B 案**、
 **glossary G2**（儀表板編輯／一鍵收進頻道表）、**字幕可讀性 R2b**（資料層拆句 —— 只剩「手機橫向看雙語 41% 佔 3 行以上」一個理由）、**F2 lite A/B**（程式好了缺證據）、
-**3.6-flash 重評**（F1 上線後前提已備妥）、
 **清單頁規模上限**（觸發式：影片數接近 100 才做，docs/list-scaling.md）。
 
 已完成收工（別重做）：M0–M5 全部（kvsplayer 已關閉、合併結案）、畫質 A 案（劇場模式）、
@@ -82,6 +84,8 @@
 不可省的人工抽樣。`ab-runner --repeat N` 會自動產出變異表。
 
 已結案的實驗結論（別重跑）：
+- ~~換掉 3.5-flash~~：**2026-12-04 換成 3.8-flash**（3.5 已被轉址到 3.6；3.8 tokens -39%、重試與回聲攔截大降、品質持平；
+  4-hydrogen 在 `low` 仍燒 ~35k thoughts／片，1.7 倍成本無品質優勢，否決）—— docs/gemini-api-2026-12.md
 - ~~3.6-flash 重評~~：**2026-08-16 已測，維持禁用** —— 理由已更新為「沒有優勢」
   （慢 4.5 倍、tokens +34%、未譯更多）；當年的「會譯錯句」已被回聲對位擋住
 - ~~lite 換協定~~：**已測，假說成立**（重試 -85%、成本 NT$0.89/片），

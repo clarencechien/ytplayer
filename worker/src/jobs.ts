@@ -109,6 +109,9 @@ export interface JobStatus {
   promptTokens?: number;
   thoughtTokens?: number;
   modelOverride?: string; // /translate?model= 指定的本輪模型（A/B 測試）
+  // 實際服務的模型（回應的 modelVersion，最近一次）。與 model 不同 = 官方靜默轉址了
+  //（2026-10-08 起 3.5-flash → 3.6-flash，兩個月沒人發現 —— docs/gemini-api-2026-12.md）
+  servedModel?: string;
   failed?: boolean;
   failReason?: string;
   // 這個錨點版本失敗過幾次。watchdog 用它決定要不要繼續重排 ——
@@ -129,6 +132,9 @@ export interface JobEnv {
   JOBS?: QueueLike;
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
+  // 看片路由（video）的模型，未設則跟 GEMINI_MODEL。看片是 reasoning-shaped、刻意不設 thinking，
+  // 換 text 路由的模型時**不該連帶換掉它** —— 沒做過同片 A/B（docs/gemini-api-2026-12.md §4）
+  GEMINI_WATCH_MODEL?: string;
   GEMINI_MEDIA_RES?: string; // 看片解析度，預設 MEDIA_RESOLUTION_MEDIUM（LOW 省 4 倍但字卡辨識差）
   // thinking 旋鈕（gemini-api-lessons §1）：預設 minimal（唯一實測歸零的檔位）。
   // GEMINI_THINKING_BUDGET 是 legacy 逃生口；兩者都設時以 level 為準（永不同時送出）
@@ -161,9 +167,16 @@ const chunkSize = (env: JobEnv): number => {
   return Number.isFinite(n) && n >= 10 && n <= 100 ? n : 40;
 };
 
-// 本輪模型解析：status 覆寫 > env 預設。fallback 與 wrangler.jsonc 一致
+// 程式內 fallback：與 wrangler.jsonc 一致（單一事實來源仍是 wrangler.jsonc）
+export const DEFAULT_MODEL = 'gemini-3.8-flash';
+// 看片路由 fallback：維持換模型前的實際服務模型（3.5-flash 已被官方轉址到 3.6-flash）
+export const DEFAULT_WATCH_MODEL = 'gemini-3.6-flash';
+
+// 本輪模型解析：status 覆寫 > env 預設
 export const modelOf = (env: JobEnv, st?: JobStatus | null): string =>
-  st?.modelOverride || env.GEMINI_MODEL || 'gemini-3.5-flash';
+  st?.modelOverride || env.GEMINI_MODEL || DEFAULT_MODEL;
+export const watchModelOf = (env: JobEnv, st?: JobStatus | null): string =>
+  st?.modelOverride || env.GEMINI_WATCH_MODEL || env.GEMINI_MODEL || DEFAULT_WATCH_MODEL;
 
 const num = (v: string | undefined, dflt: number): number => {
   const n = Number(v);
@@ -272,6 +285,7 @@ interface StepMeter {
   calls: number;
   prompt: number;
   thoughts: number;
+  served?: string;
 }
 
 export const newMeter = (): StepMeter => ({ tokens: 0, calls: 0, prompt: 0, thoughts: 0 });
@@ -283,7 +297,7 @@ function makeStepLlm(
   llmOverride?: LlmFn,
   model?: string
 ): LlmFn {
-  model = model || env.GEMINI_MODEL || 'gemini-3.5-flash';
+  model = model || env.GEMINI_MODEL || DEFAULT_MODEL;
   // 翻譯/修稿是機械性 JSON 轉換 → thinking 關到底。level 'minimal' 是唯一實測 thoughts=0 的檔位；
   // budget 是「預算」不是硬上限（實測 budget 128 在真實 prompt 上仍漏 507 thoughts，見 llm.ts）
   const budgetVar = Number(env.GEMINI_THINKING_BUDGET);
@@ -304,6 +318,7 @@ function makeStepLlm(
         meter.tokens += u.total;
         meter.prompt += u.prompt;
         meter.thoughts += u.thoughts;
+        if (u.modelVersion) meter.served = u.modelVersion;
       },
       thinking
     );
@@ -316,6 +331,7 @@ async function settle(env: JobEnv, st: JobStatus, meter: StepMeter, retries = 0,
   st.llmCalls += meter.calls;
   st.promptTokens = (st.promptTokens ?? 0) + meter.prompt;
   st.thoughtTokens = (st.thoughtTokens ?? 0) + meter.thoughts;
+  if (meter.served) st.servedModel = meter.served;
   st.retries += retries;
   st.asrRepaired += asrRepaired;
   await writeStatus(env, st);
@@ -412,7 +428,7 @@ async function planVideoStep(env: JobEnv, videoId: string, force: boolean): Prom
     open = carry!.watch!.open;
   } else {
     if (!env.GEMINI_API_KEY) return { status: 500, body: { ok: false, error: '未設定 GEMINI_API_KEY secret' } };
-    duration_s = await probeDuration(env.GEMINI_API_KEY, env.GEMINI_MODEL || 'gemini-3.5-flash', videoId);
+    duration_s = await probeDuration(env.GEMINI_API_KEY, watchModelOf(env), videoId);
     open = true; // countTokens 會低估 → 開放式掃描
   }
 
@@ -460,10 +476,11 @@ async function watchStep(env: JobEnv, videoId: string, watchOverride?: WatchLlmF
     watchOverride ??
     makeGeminiWatch(
       env.GEMINI_API_KEY!,
-      modelOf(env, st),
+      watchModelOf(env, st),
       env.GEMINI_MEDIA_RES || 'MEDIA_RESOLUTION_MEDIUM',
-      (n) => {
+      (n, served) => {
         meter.tokens += n;
+        if (served) meter.served = served;
       }
     );
   // 譯名表 = merge(① channel, ② genre)（G1）。看片路線沒有 channel meta，鎖定表由
@@ -536,7 +553,7 @@ async function assembleVideoStep(env: JobEnv, videoId: string, st: JobStatus): P
   const banned = [...new Set(cues.flatMap((c) => scanBanned(c.zh)))];
   if (banned.length > 0) warnings.push(`禁用詞殘留：${banned.join('、')}`); // 看片重跑太貴，僅記錄不重試
 
-  const model = modelOf(env, st);
+  const model = watchModelOf(env, st);
   const bilingual = {
     videoId,
     schema: 2,
@@ -609,7 +626,7 @@ async function planStep(env: JobEnv, videoId: string, force: boolean, modelOverr
     const bilHead = await env.SUBS.head(`subs/${videoId}/bilingual.json`);
     if (bilHead && bilHead.uploaded >= srcHead.uploaded) {
       const doc = await jsonGet<Record<string, unknown>>(env, `subs/${videoId}/bilingual.json`);
-      const wantModel = modelOverride || env.GEMINI_MODEL || 'gemini-3.5-flash';
+      const wantModel = modelOverride || env.GEMINI_MODEL || DEFAULT_MODEL;
       if (doc && doc.promptVersion === PROMPT_VERSION && doc.model === wantModel && doc.sourceLang === src.track.languageCode) {
         return { status: 200, body: { ok: true, cached: true, cueCount: (doc.cues as unknown[]).length } };
       }

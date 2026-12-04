@@ -10,7 +10,7 @@
 |---|---|
 | **3.6-flash**：F1 回聲對位上線後 | 它當初就是被「id 對滑」打回的（`model-experiment.md`），而回聲對位正是為了擋這件事。前提已備妥 → 該重測 |
 | **3.7-flash**：官方補上 `minimal` 檔位 | 沒有 minimal 就有 thinking 稅地板，成本結構整個不同（`gemini-api-lessons.md` §1） |
-| **任何模型**：3.5-flash 被標 deprecated | 被動觸發，沒得選 |
+| **任何模型**：現役模型被標 deprecated | 被動觸發，沒得選。⚠ Google 會**靜默轉址**（3.5→3.6 就是這樣，2026-10-08 起兩個月沒人發現）—— 看 `/admin` 的實際模型欄 |
 | **任何模型**：牌價變動 > 30% | 成本結構變了，原本「贏在便宜」的結論可能翻盤 |
 | **協定改動**（如 F1、F2） | 協定會改變模型的表現差距 —— lite 級尤其明顯 |
 
@@ -69,3 +69,4 @@ runner 不碰 production R2（source 從公開端點抓、輸出寫本機），�
 | 2026-08-16 | F1 協定改動 | v4 vs v5（回聲對位） | 採用（抓到真實對滑，代價 +14%） | [future-ideas.md](future-ideas.md) F1 |
 | 2026-08-16 | F1 上線 → 前提備妥 | 3.6-flash | **維持禁用**（慢 4.5 倍、更貴、未譯更多）| [exp-2026-08-16.md](exp-2026-08-16.md) E3 |
 | 2026-08-16 | F2 協定改動 | lite × id vs 位置對齊 | 假說成立（-85% 成本），但預設仍用 flash | 同上 E4 |
+| 2026-12-04 | 3.5-flash deprecated（靜默轉址 3.6）| 3.8-flash(low) / 4-hydrogen(low) vs 現行 | **改用 3.8-flash**（tokens -39%、重試 8.7→2.7、回聲攔截 3.7→0）；4-hydrogen 否決（思考稅 1.7 倍）。樣本改用 fixture `-a0ecQMq-rM`（無 INGEST_KEY）| [gemini-api-2026-12.md](gemini-api-2026-12.md) |
